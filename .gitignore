@@ -1,0 +1,6 @@
+# answers hold what a provider said about your alerts
+*.answers.json
+*.part
+!examples/*.json
+__pycache__/
+.pytest_cache/
