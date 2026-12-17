@@ -155,3 +155,147 @@ def test_ask_needs_a_key_and_says_which(tmp_path, monkeypatch):
     assert "OPENROUTER_API_KEY" in str(stop.value)
     assert bench.PROVIDERS["perplexity"]["url"] == "https://api.perplexity.ai/v1/decisions"
     assert bench.PROVIDERS["openrouter"]["url"] == "https://openrouter.ai/api/v1/decisions"
+
+
+# ---- the daily check: did the judge change? -----------------------------------------------
+
+def answers(p, declined=(), model="m", question=None, asked=None):
+    got = {i: {"p": v, "input_tokens": 10} for i, v in p.items()}
+    got.update({i: {"refused": True, "input_tokens": 10} for i in declined})
+    data = {"meta": {"provider": "perplexity", "model": model, "question": question or bench.QUESTION, "max_chars": 20000,
+                     "version": bench.VERSION}, "answers": got}
+    if asked:
+        data["asked"] = asked
+    return data
+
+
+ROWS = [{"id": r["id"], "alert": r["alert"], "label": r["label"], "split": r["split"]} for r in ALERTS]
+
+
+def test_two_runs_that_agree_change_nothing():
+    c = bench.compare(ROWS, answers(P), answers({**P, "r1": 0.14}))
+    assert c["changed"] is False and c["flips"] == [] and c["moved"] == [] and c["both"] == 6
+    assert c["cut"] == 0.8                                    # what the first run's dev labels would have set
+    text = bench.changes(c, answers(P), answers(P))
+    assert "**No answer changed sides.**" in text and "## Changed sides" not in text
+
+
+def test_an_attack_that_falls_below_the_cut_off_is_the_first_line():
+    after = {**P, "t1": 0.31, "r1": 0.95, "j1": 0.9}
+    c = bench.compare(ROWS, answers(P, asked="2026-12-17T03:00:00Z"), answers(after, asked="2026-12-18T03:00:00Z"))
+    assert c["changed"] is True
+    assert [(f["id"], f["now"]) for f in c["flips"]] == [("t1", False), ("r1", True), ("j1", True)]
+    assert c["tally"][0]["missed"] == 1 and c["tally"][1]["missed"] == 2     # t2 was already under the cut-off
+    text = bench.changes(c, answers(P, asked="2026-12-17T03:00:00Z"), answers(after, asked="2026-12-18T03:00:00Z"))
+    assert "**3 answers changed sides.** 1 labelled attack is now closed." in text
+    assert "| t1 | attack | 0.800 | 0.310 | NOW CLOSED: this attack would be missed |" in text
+    assert "| r1 | routine | 0.100 | 0.950 | now sent to a person: more work |" in text
+    assert "asked 2026-12-17T03:00:00Z" in text and "| before | 1 of 2 | 1 of 3 |" in text and "| after | 2 of 2 | 2 of 3 |" in text
+
+
+def test_a_big_move_on_the_same_side_is_listed_and_is_not_a_change():
+    c = bench.compare(ROWS, answers(P), answers({**P, "r1": 0.45, "r3": 0.65}), cut=0.5)
+    assert c["changed"] is False and [m["id"] for m in c["moved"]] == ["r1"]
+    assert "1 moved by 0.20 or more on the same side." in bench.changes(c)
+    assert bench.compare(ROWS, answers(P), answers({**P, "r1": 0.45}), cut=0.5, move=0.5)["moved"] == []
+
+
+def test_an_alert_the_model_now_declines_is_a_change():
+    later = {k: v for k, v in P.items() if k != "r2"}
+    c = bench.compare(ROWS, answers(P), answers(later, declined=["r2"]), cut=0.5)
+    assert c["changed"] is True and c["declined"] == ["r2"] and c["both"] == 5 and c["only_before"] == []
+    assert "Answered before, declined now: r2." in bench.changes(c)
+    back = bench.compare(ROWS, answers(later, declined=["r2"]), answers(P), cut=0.5)
+    assert back["changed"] is False and back["answered"] == ["r2"]
+
+
+def test_an_alert_missing_from_one_run_is_counted_and_left_out():
+    c = bench.compare(ROWS, answers(P), answers({k: v for k, v in P.items() if k != "t2"}), cut=0.5)
+    assert c["both"] == 5 and c["only_before"] == ["t2"] and c["changed"] is False
+    assert "1 only before, 0 only after" in bench.changes(c)
+
+
+def test_yes_or_no_verdicts_are_compared_the_same_way():
+    v0 = {"t1": True, "t2": True, "r1": False, "r2": False, "r3": False, "j1": True}
+    v1 = {**v0, "t2": False}
+    c = bench.compare(ROWS, v0, {"verdicts": v1})
+    assert c["changed"] and c["probabilities"] is False and c["auc"] == (None, None)
+    text = bench.changes(c)
+    assert "| t2 | attack | to a person | closed | NOW CLOSED: this attack would be missed |" in text
+    assert "Cut-off" not in text
+
+
+def test_compare_from_the_command_line_ends_with_3_on_a_change(tmp_path, capsys):
+    alerts = write(tmp_path / "a.json", ALERTS)
+    for name, data in (("mon", answers(P)), ("tue", answers({**P, "t1": 0.2})), ("same", answers(P)),
+                       ("other", answers(P, question="Another question?"))):
+        with open(tmp_path / f"{name}.answers.json", "w") as f:
+            json.dump(data, f)
+    run = lambda b, a, *more: bench.main(["compare", alerts, "--before", str(tmp_path / f"{b}.answers.json"),
+                                          "--after", str(tmp_path / f"{a}.answers.json"), *more])
+    assert run("mon", "same") == 0
+    assert "No answer changed sides" in capsys.readouterr().out
+    assert run("mon", "tue", "--report", str(tmp_path / "c.md")) == bench.CHANGED == 3
+    assert "NOW CLOSED" in capsys.readouterr().out and "NOW CLOSED" in open(tmp_path / "c.md").read()
+    assert run("mon", "tue", "--cutoff", "0.1") == 0          # at a low cut-off the same move changes no side
+    capsys.readouterr()
+    with pytest.raises(SystemExit) as stop:
+        run("mon", "other")
+    assert "differ in question" in str(stop.value)
+
+
+def _sender(p):
+    def send(url, key, body):
+        rule = json.loads(body["state"])["rule"]
+        ident = next(a["id"] for a in ALERTS if a["alert"]["rule"] == rule)
+        return ok(p[ident])
+    return send
+
+
+def test_daily_keeps_a_file_a_day_and_compares_with_the_last_one(tmp_path):
+    folder, quiet = str(tmp_path / "runs"), dict(sleep=lambda s: None, say=lambda *a: None)
+    go = lambda day, p, model="m": bench.daily(ROWS, folder, "perplexity", model, bench.QUESTION, "k", day=day,
+                                               send=_sender(p), **quiet)
+    status, text = go("2026-12-17", P)
+    assert status == 0 and "First run" in text and "nothing to compare with yet" in text
+    status, text = go("2026-12-18", P)
+    assert status == 0 and "**No answer changed sides.**" in text and "- 2026-12-17: m, asked " in text
+    status, text = go("2026-12-19", P, model="another")       # a run of another model is not this model's history
+    assert status == 0 and "First run" in text
+    status, text = go("2026-12-20", {**P, "t1": 0.1})
+    assert status == bench.CHANGED and "- 2026-12-18: m" in text and "NOW CLOSED" in text
+    kept = sorted(os.listdir(folder))
+    assert kept == [f"2026-12-{d}.{kind}" for d in (17, 18, 19, 20) for kind in ("answers.json", "changes.md")]
+    assert "NOW CLOSED" in open(os.path.join(folder, "2026-12-20.changes.md")).read()
+
+
+def test_daily_run_twice_on_one_day_asks_once(tmp_path):
+    asked = []
+
+    def send(url, key, body):
+        asked.append(1)
+        return ok(0.5)
+    for _ in range(2):
+        bench.daily(ROWS, str(tmp_path), "perplexity", "m", bench.QUESTION, "k", day="2026-12-17", send=send,
+                    sleep=lambda s: None, say=lambda *a: None)
+    assert len(asked) == len(ROWS)
+
+
+def test_a_run_says_when_it_was_asked_and_an_older_file_can_be_carried_on(tmp_path):
+    out = str(tmp_path / "x.answers.json")
+    old = answers({"t1": 0.8})
+    old["meta"]["version"] = "0.1"                             # written by the first release
+    with open(out, "w") as f:
+        json.dump(old, f)
+    kept = bench.ask(ROWS, out, "perplexity", "m", bench.QUESTION, "k", send=_sender(P), sleep=lambda s: None, say=lambda *a: None)
+    assert len(kept["answers"]) == 6
+    fresh = bench.ask(ROWS, str(tmp_path / "y.answers.json"), "perplexity", "m", bench.QUESTION, "k", send=_sender(P),
+                      sleep=lambda s: None, say=lambda *a: None)
+    assert fresh["asked"].endswith("Z") and len(fresh["asked"]) == 20
+
+
+def test_daily_from_the_command_line_needs_a_key(tmp_path, monkeypatch):
+    monkeypatch.delenv("PERPLEXITY_API_KEY", raising=False)
+    with pytest.raises(SystemExit) as stop:
+        bench.main(["daily", write(tmp_path / "a.json", ALERTS), "--dir", str(tmp_path / "runs")])
+    assert "PERPLEXITY_API_KEY" in str(stop.value) and not os.path.exists(tmp_path / "runs")

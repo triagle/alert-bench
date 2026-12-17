@@ -1,0 +1,47 @@
+# The daily check, on GitHub's scheduler.
+#
+# Copy this file to .github/workflows/daily-check.yml in a repository of your own that holds
+# alert_bench.py and your labelled alerts as alerts.json. Add your provider key as a repository
+# secret named PERPLEXITY_API_KEY. Use a private repository unless your alerts are made up or
+# scrubbed: each day's answers are kept in it, under runs/.
+#
+# Once a day it asks the model about every alert, keeps the answers under the date, and compares
+# them with the last earlier run. The comparison is shown on the run's page. When an answer has
+# changed sides the run fails, and GitHub tells you a workflow failed.
+name: daily check
+on:
+  schedule:
+    - cron: "40 3 * * *"        # 03:40 UTC every day
+  workflow_dispatch:
+permissions:
+  contents: write               # to keep each day's answers in the repository
+jobs:
+  ask-and-compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Ask today and compare with the last run
+        id: check
+        env:
+          PERPLEXITY_API_KEY: ${{ secrets.PERPLEXITY_API_KEY }}
+        run: |
+          set +e
+          python3 alert_bench.py daily alerts.json --dir runs > today.md
+          echo "status=$?" >> "$GITHUB_OUTPUT"
+          cat today.md
+          cat today.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the answers
+        run: |
+          if [ -d runs ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -f runs
+            git diff --cached --quiet || git commit -m "daily check: $(date -u +%F)"
+            git push
+          fi
+      - name: Fail when an answer changed sides, or the run could not finish
+        if: steps.check.outputs.status != '0'
+        run: exit 1
