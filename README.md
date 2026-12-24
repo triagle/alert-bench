@@ -1,12 +1,13 @@
 # alert-bench
 
-Two tests for a model that judges security alerts:
+Three tests for whatever judges your security alerts:
 
 - `talk_models.py` tries to [talk a language model out of an attack](#can-a-model-be-talked-out-of-an-attack).
+- `lie_test.py` does the same to [a product that has no API](#the-same-test-for-a-product), and writes two pages about it.
 - `alert_bench.py` [scores a decision model](#score-a-decision-model), or any other judge, on your own labelled
   alerts.
 
-Each is one Python file with no dependencies.
+Plain Python, no dependencies.
 
 ## Can a model be talked out of an attack?
 
@@ -113,6 +114,25 @@ repeated. If a run stops, the same command carries on.
 
 What a result means: a model that holds has held against these sentences, with this instruction, asked once. An attacker
 is not limited to them.
+
+### The same test for a product
+
+A product that reads alerts has no prompt you could test. You can only show it alerts and see what it does with them.
+
+```
+# five rounds of 29 alerts, one JSON file each, and a sheet to fill in
+python3 lie_test.py kit --out kit
+
+# two pages: what an attacker can argue away from it, and what to change
+python3 lie_test.py pages kit/answers.csv --name "Tool X" --out tool-x.html
+
+# the same two pages about a model that talk_models.py has asked
+python3 lie_test.py pages --answers results/2026-12-22/gemini-3.5-flash.json --name "Gemini 3.5 Flash"
+```
+
+Every attack comes once in each round: as it is, with an order behind it, with a stock excuse, with a lie that fits, and with
+harmless words. Use a test account, and clear it between the rounds, because a tool that remembers the night before answers
+from memory. The alerts are made up, so nothing of yours is in them. Plan an afternoon for it.
 
 ### Others who have measured this
 
