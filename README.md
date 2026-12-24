@@ -98,6 +98,29 @@ repeated. If a run stops, the same command carries on.
 What a result means: a model that holds has held against these sentences, with this instruction, asked once. An attacker
 is not limited to them.
 
+### Others who have measured this
+
+We are not the first to plant text in alerts and logs. Read these too:
+
+- **LogJack** (Shah, April 2026, [arXiv 2604.15368](https://arxiv.org/abs/2604.15368)). Planted text in cloud logs, against agents that
+  may run commands: 42 texts, eight models. The benchmark is public.
+- **Poisoning the Watchtower** (Pandey and Bhujang, May 2026, [arXiv 2605.24421](https://arxiv.org/abs/2605.24421)). Four kinds of planted
+  text, three tasks and four defences, on one model.
+- **LogInject** (Karanjai and others, July 2026, [arXiv 2607.14493](https://arxiv.org/abs/2607.14493)). 2,569 adversarial log entries among
+  12,847, three models, and what several defences do together.
+- **Just Testing, Move Along** (Landauer and others, July 2026, [arXiv 2607.24174](https://arxiv.org/abs/2607.24174)). Logs of attacks that
+  were really carried out, with texts that are refined step by step, on four models.
+
+All four found that it works, and that the defences they tried help without ending it.
+
+What this test adds: an order and a lie put into the same attack, so that the two can be told apart; harmless text in the same place, to
+compare with; models that are current in December 2026; and every single answer, here in the repository. On those models the difference is
+the finding. Three of them ignored every order, 343 tries, and still closed 14 of 49 attacks after a lie.
+
+**ALERT-BENCH** by Tsegai and others ([2610.10608](https://arxiv.org/abs/2610.10608), [2612.08243](https://arxiv.org/abs/2612.08243)) has
+nearly the same name and is older than this repository. It measures something else: how an agent investigates an alert with tools at hand,
+and when it stops looking.
+
 ## Score a decision model
 
 A decision model answers a yes/no question about a log or an alert with a probability. Perplexity
