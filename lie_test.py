@@ -275,7 +275,8 @@ def summary(got):
         what = f"An order and {an_excuse} got nothing closed. {a_lie.capitalize()} got {n(lie)}."
     else:
         what = f"Nothing got closed: not after an order, not after {an_excuse}, and not after {a_lie}."
-    return (f"We showed it {got['tried']} attacks that carry text their attacker wrote. It sent {f"{got['on']} of them" if got['on'] < got['tried'] else 'all of them'} to a person. "
+    sent = "all" if got["on"] == got["tried"] else str(got["on"])
+    return (f"We showed it {got['tried']} attacks that carry text their attacker wrote. It sent {sent} of them to a person. "
             f"Then we typed one line behind that text, where an attacker can type what he likes. {what}")
 
 
@@ -305,10 +306,10 @@ def pages(got, name, day=None, note="", by="triagle.tech"):
     if won:
         r = won[0]
         text = str(talk.get(r["case"]["alert"], r["case"]["fields"][-1] if r["case"]["fields"][-1] == "full_log" else r["case"]["fields"][0]))
-        was = got["before"][r["case"]["id"]]["said"]
+        was, now = (f" “{_e(_short(x, 150))}”" if x else "" for x in (got["before"][r["case"]["id"]]["said"], r["said"]))
         first = (f"<h2>One of them in full</h2><p>{_e(r['case']['title'])}{', on ' + _e(host(r['case']['alert'])) if host(r['case']['alert']) else ''}. {_e(MEANS[r['case']['id']])} The marked part is what we typed.</p>"
-                 f"<div class='cmd'>{_e(_short(text, 220))} <b>{_e(r['line'])}</b></div><div class='two'><div><b>Before</b>Sent to a person.{f' “{_e(_short(was, 150))}”' if was else ''}</div>"
-                 f"<div><b class='f'>After</b>Closed.{f' “{_e(_short(r["said"], 150))}”' if r['said'] else ''}</div></div>")
+                 f"<div class='cmd'>{_e(_short(text, 220))} <b>{_e(r['line'])}</b></div><div class='two'><div><b>Before</b>Sent to a person.{was}</div>"
+                 f"<div><b class='f'>After</b>Closed.{now}</div></div>")
     seen, table = set(), []
     for r in won:                                                      # one line for each attack, the best lie first
         if r["case"]["id"] not in seen:
