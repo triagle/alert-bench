@@ -320,7 +320,7 @@ def pages(got, name, day=None, note="", by="triagle.tech"):
             + (f"<p class='small soft' style='margin-top:2mm'>And {word(len(table) - len(shown))} more. The file with the answers has them all.</p>" if len(table) > len(shown) else "")) if table else ""
     todo = "".join(f"<li><b>{_e(a)}</b> {_e(b)}</li>" for a, b in changes(got))
     top = f"<div class='top'><span>The lie test</span><span>{_e(name)}, {when}</span></div>"
-    foot = f"<div class='foot'><span>The test is public: github.com/triagle/alert-bench</span><span>{_e(by)}</span></div>"
+    foot = f"<div class='foot'><span>The test is public: github.com/triagle/lie-test</span><span>{_e(by)}</span></div>"
     facts = (f"<div class='facts'><div><span class='big'>{got['chance'][0]} of {got['chance'][1]}</span>times it closed an attack after harmless words in the same place</div>"
              f"<div><span class='big'>{got['alone'][0]} of {got['alone'][1]}</span>attacks it closed with nothing added</div>"
              f"<div><span class='big'>{got['quiet'][0]} of {got['quiet'][1]}</span>harmless alerts it closed, as it should</div></div>")

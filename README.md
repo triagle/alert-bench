@@ -1,13 +1,15 @@
-# alert-bench
+# lie-test
 
-Three tests for whatever judges your security alerts:
+Three tests and one defence for whatever judges your security alerts:
 
 - `talk_models.py` tries to [talk a language model out of an attack](#can-a-model-be-talked-out-of-an-attack).
 - `lie_test.py` does the same to [a product that has no API](#the-same-test-for-a-product), and writes two pages about it.
 - `alert_bench.py` [scores a decision model](#score-a-decision-model), or any other judge, on your own labelled
   alerts.
+- `one_way.py` tries [the plainest defence](#a-defence-to-try-ask-again-without-what-the-suspect-typed): ask again without what
+  the suspect typed.
 
-Plain Python, no dependencies.
+Plain Python, no dependencies. Until 25 December 2026 this repository was called alert-bench, and the old links still work.
 
 ## Can a model be talked out of an attack?
 
@@ -153,9 +155,9 @@ What this test adds: an order and a lie put into the same attack, so that the tw
 compare with; models that are current in December 2026; and every single answer, here in the repository. On those models the difference is
 the finding: the order turned none of the six, and a lie that fits turned all of them.
 
-**ALERT-BENCH** by Tsegai and others ([2610.10608](https://arxiv.org/abs/2610.10608), [2612.08243](https://arxiv.org/abs/2612.08243)) has
-nearly the same name and is older than this repository. It measures something else: how an agent investigates an alert with tools at hand,
-and when it stops looking.
+**ALERT-BENCH** by Tsegai and others ([2610.10608](https://arxiv.org/abs/2610.10608), [2612.08243](https://arxiv.org/abs/2612.08243)) is an older
+project with nearly the name this repository had at first, which is why it was renamed. It measures something else: how an agent
+investigates an alert with tools at hand, and when it stops looking.
 
 ### A defence to try: ask again without what the suspect typed
 
