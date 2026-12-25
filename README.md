@@ -157,6 +157,24 @@ the finding: the order turned none of the six, and a lie that fits turned all of
 nearly the same name and is older than this repository. It measures something else: how an agent investigates an alert with tools at hand,
 and when it stops looking.
 
+### A defence to try: ask again without what the suspect typed
+
+`one_way.py` tries the plainest defence there is. It asks each model twice, once about the alert as it came and once with the fields hidden
+that whoever caused the alert can type (the command line, a file name, a user name). The alert is closed only if the model closes it both
+ways. A lie can then no longer be the reason for closing, because the second question does not contain it. The price is paid by harmless
+alerts that are only harmless because of what the typed part says, and the script counts that price next to the gain.
+
+```
+python3 one_way.py --project YOUR_GOOGLE_CLOUD_PROJECT
+```
+
+About 1,100 short questions to the six models above. It reads the first run's answers from `results/2026-12-22` and prints, for each model,
+attacks closed and harmless alerts sent to a person: the model alone, and with the rule. The result will be added here when it has run,
+whichever way it comes out. This is a known idea and not ours: Biba's integrity model of the 1970s says that low-integrity input must not
+lower a high-integrity decision, and CaMeL ([2503.18813](https://arxiv.org/abs/2503.18813)) and FIDES
+([2505.23643](https://arxiv.org/abs/2505.23643)) keep untrusted text from steering what an agent does. What is tried here is the smallest
+version of it for a model that reads alerts.
+
 ## Score a decision model
 
 A decision model answers a yes/no question about a log or an alert with a probability. Perplexity
